@@ -1,0 +1,10 @@
+{
+  "name": "Algora",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "forwardPorts": [5000],
+  "portsAttributes": {
+    "5000": { "label": "Algora", "onAutoForward": "openBrowser" }
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postAttachCommand": "bash .devcontainer/run.sh"
+}
