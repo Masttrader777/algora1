@@ -9,6 +9,8 @@ BIN="$BASE/bin"
 mkdir -p "$BASE" "$BIN"
 cd "$BASE"
 export PATH="$BIN:$HOME/.local/bin:$PATH"
+# macOS uses port 5000 for AirPlay Receiver, so Algora runs on 5050
+PORT=5050
 
 ARCH=$(uname -m); [ "$ARCH" = "x86_64" ] && CF_ARCH=amd64 || CF_ARCH=arm64
 
@@ -32,8 +34,8 @@ if [ ! -x "$BIN/cloudflared" ]; then
 fi
 
 echo "== 4/5 Opening the public tunnel"
-pkill -f "cloudflared tunnel --url http://localhost:5000" 2>/dev/null || true
-"$BIN/cloudflared" tunnel --url http://localhost:5000 > "$BASE/tunnel.log" 2>&1 &
+pkill -f "cloudflared tunnel --url http://localhost:$PORT" 2>/dev/null || true
+"$BIN/cloudflared" tunnel --url http://localhost:$PORT > "$BASE/tunnel.log" 2>&1 &
 URL=""
 for i in $(seq 1 60); do
   URL=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$BASE/tunnel.log" | head -1)
@@ -41,8 +43,8 @@ for i in $(seq 1 60); do
 done
 if [ -z "$URL" ]; then
   echo "   Public link not available right now (see $BASE/tunnel.log). Starting Algora on this Mac only."
-  pkill -f "cloudflared tunnel --url http://localhost:5000" 2>/dev/null || true
-  URL="http://127.0.0.1:5000"
+  pkill -f "cloudflared tunnel --url http://localhost:$PORT" 2>/dev/null || true
+  URL="http://127.0.0.1:$PORT"
 fi
 
 echo "== 5/5 Starting Algora"
@@ -61,16 +63,18 @@ if [ ! -f .env ]; then
   sed -i '' "s#OPENALGO_PLACEHOLDER_API_KEY_PEPPER_REGENERATE_BEFORE_USE#$K2#" .env
   sed -i '' "s#OPENALGO_PLACEHOLDER_FERNET_SALT_REGENERATE_BEFORE_USE#$K3#" .env
 fi
+sed -i '' "s#^FLASK_PORT=.*#FLASK_PORT='$PORT'#" .env
+sed -i '' "s#^REDIRECT_URL = .*#REDIRECT_URL = 'http://127.0.0.1:$PORT/<broker>/callback'#" .env
 # The tunnel link changes each run, so refresh it in .env
 sed -i '' "s#^HOST_SERVER = .*#HOST_SERVER = '$URL'#" .env
-sed -i '' "s#^CORS_ALLOWED_ORIGINS = .*#CORS_ALLOWED_ORIGINS = '$URL,http://127.0.0.1:5000'#" .env
+sed -i '' "s#^CORS_ALLOWED_ORIGINS = .*#CORS_ALLOWED_ORIGINS = '$URL,http://127.0.0.1:$PORT'#" .env
 
 echo ""
-echo "  Algora on this Mac:   http://127.0.0.1:5000"
+echo "  Algora on this Mac:   http://127.0.0.1:$PORT"
 echo "  Algora public link:   $URL"
 echo "  (first start installs Python packages and can take a few minutes)"
 echo "  Keep this window open. Close it to stop Algora."
 echo ""
 # Open the browser only once Algora is actually answering
-(for i in $(seq 1 600); do curl -s -o /dev/null http://127.0.0.1:5000 && { open "http://127.0.0.1:5000"; break; }; sleep 2; done) &
+(for i in $(seq 1 600); do curl -s -o /dev/null http://127.0.0.1:$PORT && { open "http://127.0.0.1:$PORT"; break; }; sleep 2; done) &
 uv run app.py
