@@ -43,6 +43,11 @@ done
 
 echo "== 5/5 Starting Algora"
 cd "$APP"
+# Intel Macs: cryptography 50 has no Intel wheel, so use 48.0.1 (has a universal2 wheel)
+if [ "$ARCH" = "x86_64" ]; then
+  sed -i '' 's/"cryptography==50.0.1"/"cryptography==48.0.1"/' pyproject.toml
+  sed -i '' 's/^cryptography==50.0.1/cryptography==48.0.1/' requirements.txt 2>/dev/null || true
+fi
 if [ ! -f .env ]; then
   cp .sample.env .env
   K1=$(python3 -c "import secrets;print(secrets.token_hex(32))")
@@ -62,5 +67,6 @@ echo "  Algora public link:   $URL"
 echo "  (first start installs Python packages and can take a few minutes)"
 echo "  Keep this window open. Close it to stop Algora."
 echo ""
-(sleep 20; open "http://127.0.0.1:5000") &
+# Open the browser only once Algora is actually answering
+(for i in $(seq 1 600); do curl -s -o /dev/null http://127.0.0.1:5000 && { open "http://127.0.0.1:5000"; break; }; sleep 2; done) &
 uv run app.py
