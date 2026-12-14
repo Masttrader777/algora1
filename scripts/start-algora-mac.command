@@ -35,11 +35,15 @@ echo "== 4/5 Opening the public tunnel"
 pkill -f "cloudflared tunnel --url http://localhost:5000" 2>/dev/null || true
 "$BIN/cloudflared" tunnel --url http://localhost:5000 > "$BASE/tunnel.log" 2>&1 &
 URL=""
-for i in $(seq 1 30); do
+for i in $(seq 1 60); do
   URL=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$BASE/tunnel.log" | head -1)
   [ -n "$URL" ] && break; sleep 1
 done
-[ -z "$URL" ] && { echo "Tunnel did not start. See $BASE/tunnel.log"; exit 1; }
+if [ -z "$URL" ]; then
+  echo "   Public link not available right now (see $BASE/tunnel.log). Starting Algora on this Mac only."
+  pkill -f "cloudflared tunnel --url http://localhost:5000" 2>/dev/null || true
+  URL="http://127.0.0.1:5000"
+fi
 
 echo "== 5/5 Starting Algora"
 cd "$APP"
