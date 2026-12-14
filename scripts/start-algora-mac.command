@@ -77,4 +77,10 @@ echo "  Keep this window open. Close it to stop Algora."
 echo ""
 # Open the browser only once Algora is actually answering
 (for i in $(seq 1 600); do curl -s -o /dev/null http://127.0.0.1:$PORT && { open "http://127.0.0.1:$PORT"; break; }; sleep 2; done) &
-uv run app.py
+# When started via "curl ... | bash", stdin is the pipe, and the web server refuses to
+# start without a real terminal, so attach the terminal explicitly.
+if [ -r /dev/tty ]; then
+  uv run app.py < /dev/tty
+else
+  uv run app.py
+fi
